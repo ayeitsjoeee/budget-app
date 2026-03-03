@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="theme-color" content="#020a14">
+<title>Budget.sys</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { height: 100%; }
+  body {
+    min-height: 100%;
+    background: linear-gradient(160deg, #020a14 0%, #050f1e 60%, #020c1a 100%);
+    color: #c9e8f5;
+    font-family: 'Courier Prime', monospace;
+    padding-bottom: env(safe-area-inset-bottom, 20px);
+    overflow-x: hidden;
+  }
+  :root {
+    --cyan: #00e5ff;
+    --green: #a5d6a7;
+    --orange: #ff9800;
+    --red: #ef5350;
+    --yellow: #ffee58;
+    --blue: #42a5f5;
+    --purple: #ce93d8;
+    --gray: #90a4ae;
+  }
+
+  /* Scanlines */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,229,255,0.012) 2px, rgba(0,229,255,0.012) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Header */
+  #header {
+    padding: 16px 16px 12px;
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    border-bottom: 1px solid rgba(0,229,255,0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: rgba(2,10,20,0.95);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  #header .logo { font-family: 'Share Tech Mono', monospace; font-size: 16px; color: var(--cyan); letter-spacing: 0.08em; }
+  #header .sub { font-size: 9px; color: rgba(0,229,255,0.25); letter-spacing: 0.15em; margin-top: 2px; }
+  #status-badge {
+    display: flex; align-items: center; gap: 6px;
+    border-radius: 8px; padding: 6px 10px;
+    border: 1px solid; font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; letter-spacing: 0.1em;
+    transition: all 0.4s ease;
+  }
+
+  /* Tabs */
+  #tabs {
+    display: flex;
+    border-bottom: 1px solid rgba(0,229,255,0.1);
+    background: rgba(5,15,30,0.7);
+    position: sticky;
+    top: calc(58px + env(safe-area-inset-top, 0px));
+    z-index: 99;
+  }
+  .tab-btn {
+    flex: 1; background: none; border: none; cursor: pointer;
+    padding: 12px 4px;
+    font-family: 'Courier Prime', monospace; font-size: 10px;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: rgba(0,229,255,0.3);
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab-btn.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+  /* Content */
+  #content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .tab-panel { display: none; flex-direction: column; gap: 12px; }
+  .tab-panel.active { display: flex; }
+
+  /* Cards */
+  .card {
+    background: rgba(10,18,30,0.9);
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid rgba(0,229,255,0.12);
+    box-shadow: 0 0 24px rgba(0,229,255,0.06);
+  }
+  .card.accent-green { border-color: rgba(165,214,167,0.2); box-shadow: 0 0 24px rgba(165,214,167,0.05); }
+  .card.accent-orange { border-color: rgba(255,152,0,0.2); box-shadow: 0 0 24px rgba(255,152,0,0.05); }
+  .card.accent-red { border-color: rgba(239,83,80,0.2); }
+
+  .card-label {
+    font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: rgba(0,229,255,0.45); margin-bottom: 6px;
+  }
+  .card-label.green { color: rgba(165,214,167,0.5); }
+  .card-label.orange { color: rgba(255,152,0,0.5); }
+
+  .big-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 44px; line-height: 1;
+    color: var(--cyan);
+    text-shadow: 0 0 16px rgba(0,229,255,0.5);
+    transition: color 0.4s, text-shadow 0.4s;
+  }
+  .big-num.green { color: var(--green); text-shadow: 0 0 16px rgba(165,214,167,0.4); }
+  .big-num.orange { color: var(--orange); text-shadow: 0 0 16px rgba(255,152,0,0.4); }
+  .big-num.yellow { color: var(--yellow); text-shadow: 0 0 16px rgba(255,238,88,0.4); }
+  .big-num.red { color: var(--red); text-shadow: 0 0 16px rgba(239,83,80,0.4); }
+  .big-num.sm { font-size: 32px; }
+  .big-num.xs { font-size: 22px; }
+
+  /* Progress bar */
+  .progress-wrap { background: #0d1f33; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .progress-fill {
+    height: 100%; border-radius: 99px;
+    transition: width 0.6s cubic-bezier(.23,1,.32,1);
+  }
+
+  /* Inputs */
+  input, select {
+    background: #071525;
+    border: 1px solid rgba(0,229,255,0.15);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: #c9e8f5;
+    font-family: 'Courier Prime', monospace;
+    font-size: 14px;
+    outline: none;
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input::placeholder { color: rgba(201,232,245,0.25); }
+  input:focus, select:focus { border-color: rgba(0,229,255,0.4); }
+  input.green-border { border-color: rgba(165,214,167,0.2); }
+  input.orange-border { border-color: rgba(255,152,0,0.2); }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2300e5ff44' d='M6 8L0 0h12z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+  /* Row layouts */
+  .row { display: flex; gap: 8px; align-items: stretch; }
+  .row input, .row select { flex: 1; min-width: 0; }
+  .row .w90 { width: 90px; flex-shrink: 0; }
+
+  /* Buttons */
+  .btn {
+    background: rgba(0,229,255,0.1);
+    border: 1px solid rgba(0,229,255,0.4);
+    border-radius: 8px; padding: 10px 16px;
+    color: var(--cyan); font-family: 'Courier Prime', monospace;
+    font-size: 12px; letter-spacing: 0.1em;
+    cursor: pointer; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s;
+  }
+  .btn:active { background: rgba(0,229,255,0.2); }
+  .btn.green { background: rgba(165,214,167,0.1); border-color: rgba(165,214,167,0.4); color: var(--green); }
+  .btn.green:active { background: rgba(165,214,167,0.2); }
+  .btn.orange { background: rgba(255,152,0,0.1); border-color: rgba(255,152,0,0.4); color: var(--orange); }
+  .btn.orange:active { background: rgba(255,152,0,0.2); }
+  .btn.red { background: rgba(239,83,80,0.1); border-color: rgba(239,83,80,0.4); color: var(--red); }
+  .btn.blue { background: rgba(66,165,245,0.1); border-color: rgba(66,165,245,0.4); color: var(--blue); }
+  .btn.gray { background: rgba(144,164,174,0.1); border-color: rgba(144,164,174,0.4); color: var(--gray); }
+  .btn.sm { padding: 5px 10px; font-size: 10px; border-radius: 6px; }
+  .btn.full { width: 100%; }
+
+  /* Hint text */
+  .hint { font-size: 10px; color: rgba(0,229,255,0.35); margin-top: 5px; letter-spacing: 0.05em; }
+  .hint.orange { color: rgba(255,152,0,0.4); }
+  .hint.green { color: rgba(165,214,167,0.4); }
+  .spend-ok { font-size: 11px; color: var(--green); margin-top: 6px; }
+  .spend-no { font-size: 11px; color: var(--red); margin-top: 6px; }
+
+  /* Tx row */
+  .tx-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; border-radius: 8px; gap: 10px;
+  }
+  .tx-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .tx-info { flex: 1; min-width: 0; }
+  .tx-name { font-size: 13px; color: #c9e8f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tx-meta { font-size: 10px; color: rgba(201,232,245,0.3); }
+  .tx-amt { font-family: 'Share Tech Mono', monospace; font-size: 14px; flex-shrink: 0; }
+
+  /* Bill row */
+  .bill-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .bill-info { flex: 1; min-width: 0; }
+  .bill-name { font-family: 'Share Tech Mono', monospace; font-size: 14px; color: var(--orange); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bill-due { font-size: 10px; color: rgba(255,152,0,0.35); margin-top: 2px; }
+  .bill-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .bill-amt { font-family: 'Share Tech Mono', monospace; font-size: 18px; color: var(--orange); }
+  .bill-actions { display: flex; flex-direction: column; gap: 4px; }
+
+  /* Rules list */
+  .rules { font-size: 11px; color: rgba(0,229,255,0.6); line-height: 2.2; margin-top: 4px; }
+  .rules .dim { color: rgba(0,229,255,0.3); }
+
+  /* Spacer between label+content */
+  .mt8 { margin-top: 8px; }
+  .mt10 { margin-top: 10px; }
+  .mt12 { margin-top: 12px; }
+
+  /* Modal */
+  #modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(2,10,20,0.92); z-index: 200;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  #modal-overlay.open { display: flex; }
+  #modal-box {
+    background: rgba(10,18,30,0.98);
+    border: 1px solid rgba(255,152,0,0.25);
+    border-radius: 14px; padding: 20px;
+    width: 100%; max-width: 380px;
+    box-shadow: 0 0 40px rgba(255,152,0,0.1);
+  }
+  #modal-box .card-label { color: rgba(255,152,0,0.5); }
+  #modal-box input { border-color: rgba(255,152,0,0.2); }
+  #modal-box input:focus { border-color: rgba(255,152,0,0.5); }
+  #modal-error { font-size: 11px; color: var(--red); min-height: 16px; margin-top: 2px; }
+
+  /* Category bars */
+  .cat-row { margin-top: 10px; }
+  .cat-header { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  /* Empty state */
+  .empty { font-size: 12px; color: rgba(0,229,255,0.2); text-align: center; padding: 8px 0; }
+
+  /* Scrollable list */
+  .scroll-list { max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .scroll-list::-webkit-scrollbar { width: 3px; }
+  .scroll-list::-webkit-scrollbar-thumb { background: rgba(0,229,255,0.2); border-radius: 99px; }
+
+  /* Savings stat row */
+  .stat-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12px; color: rgba(165,214,167,0.6); }
+  .stat-row span:last-child { color: var(--green); font-family: 'Share Tech Mono', monospace; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div id="header">
+  <div>
+    <div class="logo">BUDGET.SYS</div>
+    <div class="sub">CONTROL PANEL v1.1</div>
+  </div>
+  <div id="status-badge">
+    <span id="status-icon">◉</span>
+    <span id="status-label">ALL CLEAR</span>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div id="tabs">
+  <button class="tab-btn active" data-tab="dashboard">DASH</button>
+  <button class="tab-btn" data-tab="spending">SPEND</button>
+  <button class="tab-btn" data-tab="bills">BILLS</button>
+  <button class="tab-btn" data-tab="savings">SAVE</button>
+</div>
+
+<!-- Content -->
+<div id="content">
+
+  <!-- DASHBOARD -->
+  <div class="tab-panel active" id="tab-dashboard">
+
+    <!-- Checking -->
+    <div class="card" id="checking-card">
+      <div class="card-label">Checking</div>
+      <div class="big-num" id="checking-display">$520.00</div>
+      <div class="row mt12">
+        <input type="number" inputmode="decimal" id="check-input" placeholder="Update balance">
+        <button class="btn" onclick="updateChecking()">SET</button>
+      </div>
+    </div>
+
+    <!-- Savings -->
+    <div class="card accent-green">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div style="flex:1">
+          <div class="card-label green">Savings</div>
+          <div class="big-num green" id="savings-display">$210.00</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:rgba(165,214,167,0.4)" id="sav-pct">39%</div>
+          <div style="font-size:9px;color:rgba(165,214,167,0.3)">of $540</div>
+        </div>
+      </div>
+      <div class="progress-wrap" style="height:5px">
+        <div class="progress-fill" id="sav-bar" style="background:linear-gradient(90deg,rgba(165,214,167,0.6),#a5d6a7);box-shadow:0 0 8px #a5d6a7;width:39%"></div>
+      </div>
+      <div class="row mt10">
+        <input type="number" inputmode="decimal" id="sav-input" placeholder="Update savings" class="green-border">
+        <button class="btn green" onclick="updateSavings()">SET</button>
+      </div>
+    </div>
+
+    <!-- Bills summary -->
+    <div class="card accent-orange">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div>
+          <div class="card-label orange">Monthly Bills</div>
+          <div class="big-num orange sm" id="bills-total-dash">$179.19</div>
+        </div>
+        <div style="font-size:10px;color:rgba(255,152,0,0.4)" id="bills-count-dash">4 bills</div>
+      </div>
+      <div class="progress-wrap" style="height:4px">
+        <div class="progress-fill" id="bills-bar" style="background:linear-gradient(90deg,rgba(255,152,0,0.6),#ff9800);box-shadow:0 0 8px #ff9800;width:34%"></div>
+      </div>
+      <div class="hint orange mt8" id="bills-hint-dash">66% of checking left after bills</div>
+    </div>
+
+    <!-- Log spend -->
+    <div class="card">
+      <div class="card-label">Log Spend</div>
+      <div class="row mt8">
+        <input type="number" inputmode="decimal" id="tx-amt" placeholder="$0.00" class="w90" oninput="checkSpend()">
+        <select id="tx-cat">
+          <option value="food">food</option>
+          <option value="gas">gas</option>
+          <option value="coffee">coffee</option>
+          <option value="friends">friends</option>
+          <option value="subscriptions">subscriptions</option>
+          <option value="tech">tech</option>
+          <option value="other">other</option>
+        </select>
+      </div>
+      <div class="row mt8">
+        <input type="text" id="tx-note" placeholder="Note (optional)" onkeydown="if(event.key==='Enter')logTx()">
+        <button class="btn" onclick="logTx()">LOG</button>
+      </div>
+      <div id="spend-hint"></div>
+    </div>
+
+    <!-- Recent -->
+    <div class="card" id="recent-card" style="display:none">
+      <div class="card-label">Recent</div>
+      <div class="scroll-list mt8" id="recent-list" style="max-height:240px"></div>
+    </div>
+
+  </div>
+
+  <!-- SPENDING -->
+  <div class="tab-panel" id="tab-spending">
+    <div class="card">
+      <div class="card-label">Log Transaction</div>
+      <div class="row mt8">
+        <input type="number" inputmode="decimal" id="tx-amt2" placeholder="$0.00" class="w90" oninput="checkSpend2()">
+        <select id="tx-cat2">
+          <option value="food">food</option>
+          <option value="gas">gas</option>
+          <option value="coffee">coffee</option>
+          <option value="friends">friends</option>
+          <option value="subscriptions">subscriptions</option>
+          <option value="tech">tech</option>
+          <option value="other">other</option>
+        </select>
+      </div>
+      <div class="row mt8">
+        <input type="text" id="tx-note2" placeholder="Note (optional)" onkeydown="if(event.key==='Enter')logTx2()">
+        <button class="btn" onclick="logTx2()">LOG</button>
+      </div>
+      <div id="spend-hint2"></div>
+    </div>
+
+    <div class="card" id="cat-card" style="display:none">
+      <div class="card-label">By Category</div>
+      <div id="cat-bars" class="mt8"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="card-label" style="margin-bottom:0" id="tx-count-label">All Transactions (0)</div>
+        <button class="btn sm red" onclick="clearTx()" id="clear-btn" style="display:none">CLEAR</button>
+      </div>
+      <div id="tx-empty" class="empty">No transactions yet.</div>
+      <div class="scroll-list" id="tx-list"></div>
+    </div>
+  </div>
+
+  <!-- BILLS -->
+  <div class="tab-panel" id="tab-bills">
+    <div class="card accent-orange">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="card-label orange">Monthly Total</div>
+          <div class="big-num orange" id="bills-total">$179.19</div>
+          <div class="hint orange mt8" id="bills-count">4 recurring bills</div>
+        </div>
+        <button class="btn orange" onclick="openBillModal(null)" style="font-size:12px">+ ADD</button>
+      </div>
+    </div>
+
+    <div id="bills-list"></div>
+
+    <div class="card">
+      <div class="card-label">Budget Rules</div>
+      <div class="rules mt8">
+        <div>◉ Above $400 → all clear</div>
+        <div>◈ $300–$400 → normal range</div>
+        <div>◆ Below $300 → transfer calmly</div>
+        <div>▲ Below $200 → transfer immediately</div>
+        <div class="dim" style="margin-top:6px">No new subscriptions without replacing one.</div>
+        <div class="dim">No impulse tech over $100 without 24–48hr wait.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAVINGS -->
+  <div class="tab-panel" id="tab-savings">
+    <div class="card accent-green">
+      <div class="card-label green">Savings Balance</div>
+      <div class="big-num green" id="sav-big">$210.00</div>
+      <div class="progress-wrap" style="height:8px;margin-top:10px">
+        <div class="progress-fill" id="sav-bar2" style="background:linear-gradient(90deg,rgba(165,214,167,0.6),#a5d6a7);box-shadow:0 0 10px #a5d6a7;width:39%"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:rgba(165,214,167,0.35);margin-top:6px">
+        <span id="sav-saved-label">$210.00 saved</span>
+        <span>$540 goal</span>
+      </div>
+    </div>
+
+    <div class="card accent-green">
+      <div class="card-label green">Update Savings</div>
+      <div class="row mt8">
+        <input type="number" inputmode="decimal" id="sav-input2" placeholder="New balance" class="green-border" onkeydown="if(event.key==='Enter')updateSavings2()">
+        <button class="btn green" onclick="updateSavings2()">SET</button>
+      </div>
+    </div>
+
+    <div class="card accent-green">
+      <div class="card-label green">Auto-Save Plan</div>
+      <div style="font-size:12px;color:rgba(165,214,167,0.7);line-height:2.2;margin-top:6px">
+        <div>+ $70 / month (auto transfer)</div>
+        <div>+ $15 / month (from allowance)</div>
+        <div>+ $15 / lawn mowing session</div>
+        <div style="border-top:1px solid rgba(165,214,167,0.12);margin-top:8px;padding-top:8px;color:#a5d6a7;font-size:11px">
+          Savings = peace of mind. Not spending money.
+        </div>
+      </div>
+    </div>
+
+    <div class="card accent-green">
+      <div class="card-label green">Goal Progress</div>
+      <div class="stat-row"><span>Remaining</span><span id="sav-remaining">$330.00</span></div>
+      <div class="stat-row"><span>At $85/mo</span><span id="sav-months">4 months</span></div>
+    </div>
+  </div>
+
+</div><!-- /content -->
+
+<!-- Bill Modal -->
+<div id="modal-overlay">
+  <div id="modal-box">
+    <div class="card-label" id="modal-title">Add New Bill</div>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+      <div>
+        <div style="font-size:10px;color:rgba(255,152,0,0.5);margin-bottom:5px;letter-spacing:0.12em">BILL NAME</div>
+        <input type="text" id="modal-name" placeholder="e.g. Netflix">
+      </div>
+      <div>
+        <div style="font-size:10px;color:rgba(255,152,0,0.5);margin-bottom:5px;letter-spacing:0.12em">AMOUNT / MONTH ($)</div>
+        <input type="number" inputmode="decimal" id="modal-amount" placeholder="0.00">
+      </div>
+      <div>
+        <div style="font-size:10px;color:rgba(255,152,0,0.5);margin-bottom:5px;letter-spacing:0.12em">DUE DAY (1–28)</div>
+        <input type="number" inputmode="numeric" id="modal-due" placeholder="e.g. 15" min="1" max="28">
+      </div>
+      <div id="modal-error"></div>
+      <div class="row">
+        <button class="btn orange full" onclick="saveBill()">SAVE BILL</button>
+        <button class="btn gray full" onclick="closeModal()">CANCEL</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const SAVINGS_GOAL = 540;
+const COMFORT_FLOOR = 400;
+const CAT_COLORS = {
+  food:'#00e5ff', gas:'#ff9800', coffee:'#a5d6a7',
+  friends:'#ce93d8', subscriptions:'#ef5350', tech:'#42a5f5', other:'#90a4ae'
+};
+const DEFAULT_BILLS = [
+  {id:'tmobile', name:'T-Mobile (3 lines)', amount:148.21, due:1},
+  {id:'icloud',  name:'iCloud Storage',     amount:2.99,   due:5},
+  {id:'chatgpt', name:'ChatGPT Go',          amount:8.00,   due:10},
+  {id:'applecare',name:'AppleCare One',      amount:19.99,  due:15},
+];
+
+let state = {
+  checking: 520,
+  savings: 210,
+  transactions: [],
+  bills: DEFAULT_BILLS,
+};
+let editingBillId = null;
+
+// ── Persistence ───────────────────────────────────────────────────────────────
+function loadState() {
+  try {
+    const s = localStorage.getItem('budgetsys-v2');
+    if (s) state = { ...state, ...JSON.parse(s) };
+  } catch(e) {}
+}
+function saveState() {
+  try { localStorage.setItem('budgetsys-v2', JSON.stringify(state)); } catch(e) {}
+}
+
+// ── Status ────────────────────────────────────────────────────────────────────
+function getStatus(c) {
+  if (c >= COMFORT_FLOOR) return { label:'ALL CLEAR',       color:'#00e5ff', icon:'◉', cls:'cyan'   };
+  if (c >= 300)           return { label:'NORMAL RANGE',    color:'#ffee58', icon:'◈', cls:'yellow'  };
+  if (c >= 200)           return { label:'TRANSFER CALMLY', color:'#ffa726', icon:'◆', cls:'orange'  };
+  return                         { label:'TRANSFER NOW',    color:'#ef5350', icon:'▲', cls:'red'     };
+}
+
+function checkingClass(c) {
+  if (c >= COMFORT_FLOOR) return '';
+  if (c >= 300) return 'yellow';
+  return 'red';
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render() {
+  const { checking, savings, transactions, bills } = state;
+  const totalBills = bills.reduce((s,b) => s + b.amount, 0);
+  const status = getStatus(checking);
+
+  // Header badge
+  const badge = document.getElementById('status-badge');
+  badge.style.color = status.color;
+  badge.style.background = status.color + '15';
+  badge.style.borderColor = status.color + '50';
+  document.getElementById('status-icon').textContent = status.icon;
+  document.getElementById('status-label').textContent = status.label;
+
+  // Checking
+  const checkEl = document.getElementById('checking-display');
+  checkEl.textContent = '$' + checking.toFixed(2);
+  checkEl.className = 'big-num ' + checkingClass(checking);
+  document.getElementById('checking-card').style.borderColor =
+    checking >= COMFORT_FLOOR ? 'rgba(0,229,255,0.12)' :
+    checking >= 300 ? 'rgba(255,238,88,0.2)' : 'rgba(239,83,80,0.2)';
+
+  // Savings
+  const savPct = Math.min(100, Math.round((savings / SAVINGS_GOAL) * 100));
+  document.getElementById('savings-display').textContent = '$' + savings.toFixed(2);
+  document.getElementById('sav-pct').textContent = savPct + '%';
+  document.getElementById('sav-bar').style.width = savPct + '%';
+  document.getElementById('sav-big').textContent = '$' + savings.toFixed(2);
+  document.getElementById('sav-bar2').style.width = savPct + '%';
+  document.getElementById('sav-saved-label').textContent = '$' + savings.toFixed(2) + ' saved';
+  const remaining = Math.max(0, SAVINGS_GOAL - savings);
+  document.getElementById('sav-remaining').textContent = '$' + remaining.toFixed(2);
+  document.getElementById('sav-months').textContent = Math.ceil(remaining / 85) + ' months';
+
+  // Bills dash
+  document.getElementById('bills-total-dash').textContent = '$' + totalBills.toFixed(2);
+  document.getElementById('bills-count-dash').textContent = bills.length + ' bill' + (bills.length !== 1 ? 's' : '');
+  const billsPct = checking > 0 ? Math.min(100, (totalBills / checking) * 100) : 0;
+  document.getElementById('bills-bar').style.width = billsPct + '%';
+  document.getElementById('bills-hint-dash').textContent =
+    totalBills > checking ? '⚠ bills exceed checking' :
+    Math.round((1 - totalBills / checking) * 100) + '% of checking left after bills';
+
+  // Bills tab
+  document.getElementById('bills-total').textContent = '$' + totalBills.toFixed(2);
+  document.getElementById('bills-count').textContent = bills.length + ' recurring bill' + (bills.length !== 1 ? 's' : '');
+  renderBillsList();
+
+  // Transactions
+  renderTransactions();
+  renderCatBars();
+
+  // Recent
+  const recentCard = document.getElementById('recent-card');
+  recentCard.style.display = transactions.length > 0 ? 'block' : 'none';
+  renderRecentList();
+
+  saveState();
+}
+
+function renderBillsList() {
+  const container = document.getElementById('bills-list');
+  container.innerHTML = '';
+  if (state.bills.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'card accent-orange';
+    empty.innerHTML = '<div class="empty" style="color:rgba(255,152,0,0.3)">No bills yet. Tap + ADD above.</div>';
+    container.appendChild(empty);
+    return;
+  }
+  state.bills.forEach(bill => {
+    const div = document.createElement('div');
+    div.className = 'card accent-orange';
+    div.style.marginBottom = '0';
+    div.innerHTML = `
+      <div class="bill-row">
+        <div class="bill-info">
+          <div class="bill-name">${escHtml(bill.name)}</div>
+          <div class="bill-due">Due: day ${bill.due}</div>
+        </div>
+        <div class="bill-right">
+          <div class="bill-amt">$${bill.amount.toFixed(2)}</div>
+          <div class="bill-actions">
+            <button class="btn blue sm" onclick="openBillModal('${bill.id}')">EDIT</button>
+            <button class="btn red sm" onclick="deleteBill('${bill.id}')">DEL</button>
+          </div>
+        </div>
+      </div>`;
+    container.appendChild(div);
+  });
+}
+
+function makeTxRow(tx) {
+  const color = CAT_COLORS[tx.category] || '#90a4ae';
+  const div = document.createElement('div');
+  div.className = 'tx-row';
+  div.style.background = color + '12';
+  div.style.border = '1px solid ' + color + '25';
+  div.innerHTML = `
+    <div class="tx-dot" style="background:${color};box-shadow:0 0 6px ${color}"></div>
+    <div class="tx-info">
+      <div class="tx-name">${escHtml(tx.note)}</div>
+      <div class="tx-meta">${tx.date} · ${tx.category}</div>
+    </div>
+    <div class="tx-amt" style="color:${color}">-$${tx.amount.toFixed(2)}</div>`;
+  return div;
+}
+
+function renderTransactions() {
+  const list = document.getElementById('tx-list');
+  const empty = document.getElementById('tx-empty');
+  const countLabel = document.getElementById('tx-count-label');
+  const clearBtn = document.getElementById('clear-btn');
+  list.innerHTML = '';
+  const txs = state.transactions;
+  countLabel.textContent = `All Transactions (${txs.length})`;
+  if (txs.length === 0) {
+    empty.style.display = 'block';
+    clearBtn.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  clearBtn.style.display = 'block';
+  txs.forEach(tx => list.appendChild(makeTxRow(tx)));
+}
+
+function renderRecentList() {
+  const list = document.getElementById('recent-list');
+  list.innerHTML = '';
+  state.transactions.slice(0, 5).forEach(tx => list.appendChild(makeTxRow(tx)));
+}
+
+function renderCatBars() {
+  const container = document.getElementById('cat-bars');
+  const catCard = document.getElementById('cat-card');
+  container.innerHTML = '';
+  const cats = Object.keys(CAT_COLORS);
+  const totals = cats.map(c => state.transactions.filter(t => t.category === c).reduce((s,t) => s+t.amount, 0));
+  const maxAmt = Math.max(...totals, 0.01);
+  const hasAny = totals.some(t => t > 0);
+  catCard.style.display = hasAny ? 'block' : 'none';
+  if (!hasAny) return;
+  cats.forEach((cat, i) => {
+    if (totals[i] === 0) return;
+    const color = CAT_COLORS[cat];
+    const pct = Math.min(100, (totals[i] / maxAmt) * 100);
+    const div = document.createElement('div');
+    div.className = 'cat-row';
+    div.innerHTML = `
+      <div class="cat-header" style="color:${color}">
+        <span>${cat}</span><span>$${totals[i].toFixed(2)}</span>
+      </div>
+      <div class="progress-wrap" style="height:5px">
+        <div class="progress-fill" style="width:${pct}%;background:linear-gradient(90deg,${color}80,${color});box-shadow:0 0 6px ${color}"></div>
+      </div>`;
+    container.appendChild(div);
+  });
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+function updateChecking() {
+  const v = parseFloat(document.getElementById('check-input').value);
+  if (!isNaN(v)) { state.checking = v; document.getElementById('check-input').value = ''; render(); }
+}
+function updateSavings() {
+  const v = parseFloat(document.getElementById('sav-input').value);
+  if (!isNaN(v)) { state.savings = v; document.getElementById('sav-input').value = ''; render(); }
+}
+function updateSavings2() {
+  const v = parseFloat(document.getElementById('sav-input2').value);
+  if (!isNaN(v)) { state.savings = v; document.getElementById('sav-input2').value = ''; render(); }
+}
+
+function checkSpend() {
+  const amt = parseFloat(document.getElementById('tx-amt').value);
+  const hint = document.getElementById('spend-hint');
+  if (isNaN(amt) || amt <= 0) { hint.innerHTML = ''; return; }
+  const ok = state.checking - amt >= COMFORT_FLOOR;
+  hint.innerHTML = `<div class="${ok ? 'spend-ok' : 'spend-no'}">${ok ? `✓ Stays above $${COMFORT_FLOOR}` : `✗ Drops below $${COMFORT_FLOOR}`}</div>`;
+}
+function checkSpend2() {
+  const amt = parseFloat(document.getElementById('tx-amt2').value);
+  const hint = document.getElementById('spend-hint2');
+  if (isNaN(amt) || amt <= 0) { hint.innerHTML = ''; return; }
+  const ok = state.checking - amt >= COMFORT_FLOOR;
+  hint.innerHTML = `<div class="${ok ? 'spend-ok' : 'spend-no'}">${ok ? `✓ Stays above $${COMFORT_FLOOR}` : `✗ Drops below $${COMFORT_FLOOR}`}</div>`;
+}
+
+function logTx() {
+  const amt = parseFloat(document.getElementById('tx-amt').value);
+  const cat = document.getElementById('tx-cat').value;
+  const note = document.getElementById('tx-note').value.trim() || cat;
+  if (isNaN(amt) || amt <= 0) return;
+  const tx = { id: Date.now(), amount: amt, note, category: cat, date: new Date().toLocaleDateString() };
+  state.transactions.unshift(tx);
+  if (state.transactions.length > 100) state.transactions.pop();
+  state.checking = parseFloat((state.checking - amt).toFixed(2));
+  document.getElementById('tx-amt').value = '';
+  document.getElementById('tx-note').value = '';
+  document.getElementById('spend-hint').innerHTML = '';
+  render();
+}
+function logTx2() {
+  const amt = parseFloat(document.getElementById('tx-amt2').value);
+  const cat = document.getElementById('tx-cat2').value;
+  const note = document.getElementById('tx-note2').value.trim() || cat;
+  if (isNaN(amt) || amt <= 0) return;
+  const tx = { id: Date.now(), amount: amt, note, category: cat, date: new Date().toLocaleDateString() };
+  state.transactions.unshift(tx);
+  if (state.transactions.length > 100) state.transactions.pop();
+  state.checking = parseFloat((state.checking - amt).toFixed(2));
+  document.getElementById('tx-amt2').value = '';
+  document.getElementById('tx-note2').value = '';
+  document.getElementById('spend-hint2').innerHTML = '';
+  render();
+}
+
+function clearTx() {
+  if (!confirm('Clear all transactions?')) return;
+  state.transactions = [];
+  render();
+}
+
+// ── Bill Modal ────────────────────────────────────────────────────────────────
+function openBillModal(billId) {
+  editingBillId = billId;
+  document.getElementById('modal-error').textContent = '';
+  if (billId === null) {
+    document.getElementById('modal-title').textContent = 'Add New Bill';
+    document.getElementById('modal-name').value = '';
+    document.getElementById('modal-amount').value = '';
+    document.getElementById('modal-due').value = '';
+  } else {
+    const bill = state.bills.find(b => b.id === billId);
+    document.getElementById('modal-title').textContent = 'Edit Bill';
+    document.getElementById('modal-name').value = bill.name;
+    document.getElementById('modal-amount').value = bill.amount;
+    document.getElementById('modal-due').value = bill.due;
+  }
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('modal-name').focus(), 100);
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+function saveBill() {
+  const name = document.getElementById('modal-name').value.trim();
+  const amt = parseFloat(document.getElementById('modal-amount').value);
+  const due = parseInt(document.getElementById('modal-due').value);
+  const errEl = document.getElementById('modal-error');
+  if (!name) { errEl.textContent = 'Name is required.'; return; }
+  if (isNaN(amt) || amt <= 0) { errEl.textContent = 'Enter a valid amount.'; return; }
+  if (isNaN(due) || due < 1 || due > 28) { errEl.textContent = 'Due day must be 1–28.'; return; }
+  if (editingBillId === null) {
+    state.bills.push({ id: 'bill-' + Date.now(), name, amount: amt, due });
+  } else {
+    state.bills = state.bills.map(b => b.id === editingBillId ? { ...b, name, amount: amt, due } : b);
+  }
+  state.bills.sort((a,b) => a.due - b.due);
+  closeModal();
+  render();
+}
+function deleteBill(id) {
+  if (!confirm('Delete this bill?')) return;
+  state.bills = state.bills.filter(b => b.id !== id);
+  render();
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Close modal on overlay click
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+});
+
+// Enter key on checking input
+document.getElementById('check-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') updateChecking();
+});
+document.getElementById('sav-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') updateSavings();
+});
+
+// ── Util ──────────────────────────────────────────────────────────────────────
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadState();
+render();
+</script>
+</body>
+</html>
